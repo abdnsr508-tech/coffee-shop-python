@@ -1,0 +1,53 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Coffee Shop Python Serverless Backend with Step Functions
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+
+Resources:
+
+  # Lambda function executed by Step Functions
+  ProcessOrderFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: coffee-shop-process-order
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Description: Processes coffee shop orders
+
+  # Step Functions state machine
+  CoffeeOrderStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: coffee-shop-order-workflow
+      Type: STANDARD
+      Definition:
+        StartAt: ProcessOrder
+        States:
+          ProcessOrder:
+            Type: Task
+            Resource: arn:aws:states:::lambda:invoke
+            Parameters:
+              FunctionName: "${ProcessOrderFunctionArn}"
+              Payload.$: "$"
+            OutputPath: "$.Payload"
+            End: true
+      DefinitionSubstitutions:
+        ProcessOrderFunctionArn: !GetAtt ProcessOrderFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ProcessOrderFunction
+
+Outputs:
+  ProcessOrderFunctionArn:
+    Description: Lambda function ARN
+    Value: !GetAtt ProcessOrderFunction.Arn
+
+  StateMachineArn:
+    Description: Step Functions state machine ARN
+    Value: !Ref CoffeeOrderStateMachine
